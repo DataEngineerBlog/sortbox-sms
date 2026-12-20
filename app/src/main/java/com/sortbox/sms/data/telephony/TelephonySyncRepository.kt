@@ -108,7 +108,7 @@ class TelephonySyncRepository(private val context: Context) {
             }
             val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
             val smsId = uri?.lastPathSegment?.toLongOrNull() ?: -1L
-            val threadId = getOrCreateThreadId(address)
+            val threadId = readThreadIdFromUri(uri) ?: getOrCreateThreadId(address)
             smsId to threadId
         } catch (_: Exception) {
             -1L to -1L
@@ -134,10 +134,35 @@ class TelephonySyncRepository(private val context: Context) {
             }
             val uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
             val smsId = uri?.lastPathSegment?.toLongOrNull() ?: -1L
-            val threadId = getOrCreateThreadId(address)
+            val threadId = readThreadIdFromUri(uri) ?: getOrCreateThreadId(address)
             smsId to threadId
         } catch (_: Exception) {
             -1L to -1L
+        }
+    }
+
+    fun updateSmsType(systemSmsId: Long, telephonyType: Int) {
+        if (systemSmsId <= 0L || !DefaultSmsManager.isDefaultSmsApp(context)) return
+        try {
+            val values = ContentValues().apply { put(Telephony.Sms.TYPE, telephonyType) }
+            context.contentResolver.update(
+                Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, systemSmsId.toString()),
+                values,
+                null,
+                null
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun readThreadIdFromUri(uri: Uri?): Long? {
+        if (uri == null) return null
+        return try {
+            context.contentResolver.query(uri, arrayOf(Telephony.Sms.THREAD_ID), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0L } else null
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

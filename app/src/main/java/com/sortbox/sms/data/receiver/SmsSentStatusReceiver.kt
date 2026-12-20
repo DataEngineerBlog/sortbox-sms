@@ -37,6 +37,12 @@ class SmsSentStatusReceiver : BroadcastReceiver() {
                                 DeliveryStatus.FAILED,
                                 MessageType.FAILED
                             )
+                            app.database.messageDao().getByLocalId(localId)?.let { msg ->
+                                app.repository.telephony.updateSmsType(
+                                    msg.systemSmsId,
+                                    android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED
+                                )
+                            }
                         }
                     }
 

@@ -29,6 +29,7 @@ object NotificationHelper {
 
     const val KEY_DIRECT_REPLY = "key_direct_reply"
     const val EXTRA_OPEN_THREAD_ID = "extra_open_thread_id"
+    const val EXTRA_OPEN_TAB = "extra_open_tab"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -112,7 +113,7 @@ object NotificationHelper {
         }
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_sms)
             .setContentTitle(title)
             .setContentText(message.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message.body))
@@ -125,7 +126,7 @@ object NotificationHelper {
             )
             .setPublicVersion(
                 NotificationCompat.Builder(context, channelId)
-                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setSmallIcon(R.drawable.ic_stat_sms)
                     .setContentTitle(thread.displayName)
                     .setContentText("New message")
                     .build()
@@ -135,13 +136,14 @@ object NotificationHelper {
         if (message.isOtp && !message.otpCode.isNullOrBlank()) {
             val copyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
                 action = NotificationActionReceiver.ACTION_COPY_OTP
+                data = android.net.Uri.parse("sortbox://notif/copy/${thread.threadId}")
                 putExtra(NotificationActionReceiver.EXTRA_OTP, message.otpCode)
                 putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, thread.threadId)
                 putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationIdForThread(thread.threadId))
             }
             val copyPi = PendingIntent.getBroadcast(
                 context,
-                (thread.threadId * 10 + 1).toInt(),
+                (thread.threadId and 0x3FFFFFFF).toInt(),
                 copyIntent,
                 piFlags
             )
@@ -151,13 +153,14 @@ object NotificationHelper {
         // Mark as Read action
         val readIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = NotificationActionReceiver.ACTION_MARK_READ
+            data = android.net.Uri.parse("sortbox://notif/read/${thread.threadId}")
             putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, thread.threadId)
             putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationIdForThread(thread.threadId))
         }
         builder.addAction(
             0,
             "Mark read",
-            PendingIntent.getBroadcast(context, (thread.threadId * 10 + 2).toInt(), readIntent, piFlags)
+            PendingIntent.getBroadcast(context, (thread.threadId and 0x3FFFFFFF).toInt(), readIntent, piFlags)
         )
 
         // Inline Direct Reply for Personal messages
@@ -167,6 +170,7 @@ object NotificationHelper {
                 .build()
             val replyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
                 action = NotificationActionReceiver.ACTION_DIRECT_REPLY
+                data = android.net.Uri.parse("sortbox://notif/reply/${thread.threadId}")
                 putExtra(NotificationActionReceiver.EXTRA_THREAD_ID, thread.threadId)
                 putExtra(NotificationActionReceiver.EXTRA_ADDRESS, thread.address)
                 putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationIdForThread(thread.threadId))
@@ -174,7 +178,7 @@ object NotificationHelper {
             val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             val replyPi = PendingIntent.getBroadcast(
                 context,
-                (thread.threadId * 10 + 3).toInt(),
+                (thread.threadId and 0x3FFFFFFF).toInt(),
                 replyIntent,
                 replyFlags
             )
@@ -186,13 +190,14 @@ object NotificationHelper {
         } else if (message.isOtp) {
             val deleteIntent = Intent(context, NotificationActionReceiver::class.java).apply {
                 action = NotificationActionReceiver.ACTION_DELETE_MESSAGE
+                data = android.net.Uri.parse("sortbox://notif/del/${message.localId}")
                 putExtra(NotificationActionReceiver.EXTRA_MESSAGE_LOCAL_ID, message.localId)
                 putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationIdForThread(thread.threadId))
             }
             builder.addAction(
                 0,
                 "Delete",
-                PendingIntent.getBroadcast(context, (thread.threadId * 10 + 4).toInt(), deleteIntent, piFlags)
+                PendingIntent.getBroadcast(context, (message.localId and 0x3FFFFFFF).toInt(), deleteIntent, piFlags)
             )
         }
 
@@ -207,7 +212,11 @@ object NotificationHelper {
         if (!PermissionManager.hasNotificationPermission(context)) return
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            reminder.threadId?.let { putExtra(EXTRA_OPEN_THREAD_ID, it) }
+            if (reminder.threadId != null && reminder.threadId > 0L) {
+                putExtra(EXTRA_OPEN_THREAD_ID, reminder.threadId)
+            } else {
+                putExtra(EXTRA_OPEN_TAB, 3)
+            }
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -221,7 +230,7 @@ object NotificationHelper {
             append(" · Due ${Formatters.formatShortDate(reminder.dueAtMillis)}")
         }
         val notif = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_sms)
             .setContentTitle("${reminder.type.label}: ${reminder.title}")
             .setContentText(content)
             .setContentIntent(pi)
@@ -236,7 +245,7 @@ object NotificationHelper {
     fun showScheduledStatusNotification(context: Context, recipientName: String, success: Boolean) {
         if (!PermissionManager.hasNotificationPermission(context)) return
         val notif = NotificationCompat.Builder(context, CHANNEL_SCHEDULED)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_sms)
             .setContentTitle(if (success) "Scheduled SMS sent" else "Scheduled SMS failed")
             .setContentText(if (success) "Message sent to $recipientName" else "Tap to review message for $recipientName")
             .setAutoCancel(true)

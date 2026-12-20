@@ -39,6 +39,14 @@ class ThreadViewModel(
 
     val activeSims: List<SimInfo> = repository.smsSender.getActiveSims()
 
+    val enableSmartReplies: StateFlow<Boolean> = repository.preferences.settingsFlow
+        .let { flow ->
+            kotlinx.coroutines.flow.flow {
+                flow.collect { emit(it.enableSmartReplies) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     private val _selectedSimId = MutableStateFlow(activeSims.firstOrNull()?.subscriptionId ?: -1)
     val selectedSimId: StateFlow<Int> = _selectedSimId.asStateFlow()
 
@@ -101,7 +109,9 @@ class ThreadViewModel(
     }
 
     fun saveDraft(draft: String) {
-        viewModelScope.launch { repository.saveDraft(threadId, draft) }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            repository.saveDraft(threadId, draft)
+        }
     }
 
     fun retry(localId: Long) {
@@ -143,9 +153,12 @@ class ThreadViewModel(
         viewModelScope.launch { repository.moveThreadsToCategory(listOf(threadId), category, saveSenderRule = true) }
     }
 
-    fun blockThread() {
+    fun blockThread(onDone: () -> Unit = {}) {
         val current = thread.value ?: return
-        viewModelScope.launch { repository.blockSender(current.address) }
+        viewModelScope.launch {
+            repository.blockSender(current.address)
+            onDone()
+        }
     }
 
     fun deleteThread(onDone: () -> Unit) {

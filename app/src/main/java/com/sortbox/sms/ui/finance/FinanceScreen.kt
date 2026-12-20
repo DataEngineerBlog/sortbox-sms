@@ -109,12 +109,24 @@ fun FinanceScreen(
     val transactions by viewModel.transactions.collectAsState()
     var kindFilter by remember { mutableStateOf("All") }
 
-    val primaryCurrency = transactions.firstOrNull()?.currency ?: "INR"
-    val totalDebit = transactions.filter { it.kind == TransactionKind.DEBIT }.sumOf { it.amount }
-    val totalCredit = transactions.filter { it.kind == TransactionKind.CREDIT || it.kind == TransactionKind.REFUND }.sumOf { it.amount }
+    // If the default current month has no transactions yet, jump to the latest month that does
+    androidx.compose.runtime.LaunchedEffect(months) {
+        if (months.isNotEmpty() && selectedMonth !in months) {
+            viewModel.selectMonth(months.first())
+        }
+    }
 
-    val categoryBreakdown = remember(transactions) {
-        transactions.filter { it.kind == TransactionKind.DEBIT }
+    val primaryCurrency = remember(transactions) {
+        transactions.groupingBy { it.currency }.eachCount().maxByOrNull { it.value }?.key ?: "INR"
+    }
+    val currencyTxns = remember(transactions, primaryCurrency) {
+        transactions.filter { it.currency == primaryCurrency }
+    }
+    val totalDebit = currencyTxns.filter { it.kind == TransactionKind.DEBIT }.sumOf { it.amount }
+    val totalCredit = currencyTxns.filter { it.kind == TransactionKind.CREDIT || it.kind == TransactionKind.REFUND }.sumOf { it.amount }
+
+    val categoryBreakdown = remember(currencyTxns) {
+        currencyTxns.filter { it.kind == TransactionKind.DEBIT }
             .groupBy { it.spendCategory }
             .mapValues { (_, list) -> list.sumOf { it.amount } }
             .entries.sortedByDescending { it.value }

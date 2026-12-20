@@ -30,8 +30,10 @@ class MainActivity : ComponentActivity() {
     private var syncProgress by mutableFloatStateOf(0f)
 
     private var pendingThreadId by mutableStateOf<Long?>(null)
+    private var pendingOpenTab by mutableStateOf<Int?>(null)
     private var pendingComposeAddress by mutableStateOf<String?>(null)
     private var pendingComposeBody by mutableStateOf<String?>(null)
+    private var isSettingsLoaded by mutableStateOf(false)
 
     private val optionalPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -49,8 +51,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setKeepOnScreenCondition { !isSettingsLoaded }
         enableEdgeToEdge()
 
         app = application as SortBoxApplication
@@ -58,7 +61,11 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
 
         setContent {
-            val settings by app.userPreferences.settingsFlow.collectAsState(initial = UserSettings())
+            val loadedSettings by app.userPreferences.settingsFlow.collectAsState(initial = null)
+            if (loadedSettings != null && !isSettingsLoaded) {
+                isSettingsLoaded = true
+            }
+            val settings = loadedSettings ?: return@setContent
             val showOnboarding = !settings.onboardingCompleted || !settings.prominentDisclosureAccepted
 
             SortBoxTheme(
@@ -74,10 +81,12 @@ class MainActivity : ComponentActivity() {
                     isInitialSyncing = isInitialSyncing,
                     syncProgress = syncProgress,
                     pendingThreadId = pendingThreadId,
+                    pendingOpenTab = pendingOpenTab,
                     pendingComposeAddress = pendingComposeAddress,
                     pendingComposeBody = pendingComposeBody,
                     onConsumePendingIntent = {
                         pendingThreadId = null
+                        pendingOpenTab = null
                         pendingComposeAddress = null
                         pendingComposeBody = null
                     },
@@ -139,12 +148,24 @@ class MainActivity : ComponentActivity() {
             pendingThreadId = threadId
             return
         }
+        val tab = intent.getIntExtra(NotificationHelper.EXTRA_OPEN_TAB, -1)
+        if (tab in 0..3) {
+            pendingOpenTab = tab
+            return
+        }
         when (intent.action) {
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
                 if (uri.scheme in listOf("sms", "smsto", "mms", "mmsto")) {
-                    pendingComposeAddress = uri.schemeSpecificPart
-                    pendingComposeBody = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+                    val ssp = uri.schemeSpecificPart ?: ""
+                    val rawAddr = ssp.substringBefore('?').trim()
+                    val queryBody = if (ssp.contains("body=")) {
+                        android.net.Uri.decode(ssp.substringAfter("body=").substringBefore('&'))
+                    } else null
+                    pendingComposeAddress = rawAddr
+                    pendingComposeBody = intent.getStringExtra("sms_body")
+                        ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+                        ?: queryBody
                 }
             }
             Intent.ACTION_SEND -> {

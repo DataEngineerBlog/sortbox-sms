@@ -164,6 +164,10 @@ class BackupRepository(
             )
             count++
         }
+        if (payload.starredMessageSystemIds.isNotEmpty()) {
+            db.messageDao().setStarredBySystemIds(payload.starredMessageSystemIds)
+            count += payload.starredMessageSystemIds.size
+        }
         if (payload.archivedThreadIds.isNotEmpty()) {
             db.threadDao().setArchived(payload.archivedThreadIds, true)
             count += payload.archivedThreadIds.size

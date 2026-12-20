@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,7 +57,9 @@ fun SearchScreen(
     var categoryFilter by remember { mutableStateOf<SmsCategory?>(null) }
 
     val resultsFlow = remember(query) {
-        repository.searchMessages(query.trim())
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else repository.searchMessages(trimmed)
     }
     val rawResults by resultsFlow.collectAsState(initial = emptyList())
     val results = remember(rawResults, categoryFilter) {
@@ -92,16 +95,19 @@ fun SearchScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
-                    selected = categoryFilter == null,
-                    onClick = { categoryFilter = null },
-                    label = { Text("All") }
-                )
-                SmsCategory.entries.forEach { cat ->
+                item {
+                    FilterChip(
+                        selected = categoryFilter == null,
+                        onClick = { categoryFilter = null },
+                        label = { Text("All") }
+                    )
+                }
+                items(SmsCategory.entries) { cat ->
                     FilterChip(
                         selected = categoryFilter == cat,
                         onClick = { categoryFilter = cat },

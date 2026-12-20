@@ -91,6 +91,9 @@ interface ThreadDao {
     @Query("UPDATE threads SET category = :category, isCategoryUserLocked = :locked WHERE normalizedAddress = :normalized")
     suspend fun updateCategoryByAddress(normalized: String, category: SmsCategory, locked: Boolean)
 
+    @Query("UPDATE threads SET isCategoryUserLocked = 0 WHERE normalizedAddress = :normalized")
+    suspend fun unlockCategoryByAddress(normalized: String)
+
     @Query("UPDATE threads SET category = :category, isCategoryUserLocked = 1 WHERE threadId IN (:ids)")
     suspend fun moveThreadsToCategory(ids: List<Long>, category: SmsCategory)
 
@@ -186,6 +189,9 @@ interface MessageDao {
     @Query("UPDATE messages SET isStarred = :starred WHERE localId = :localId")
     suspend fun setStarred(localId: Long, starred: Boolean)
 
+    @Query("UPDATE messages SET isStarred = 1 WHERE systemSmsId IN (:systemSmsIds)")
+    suspend fun setStarredBySystemIds(systemSmsIds: List<Long>)
+
     @Query("UPDATE messages SET category = :category WHERE threadId IN (:threadIds)")
     suspend fun updateCategoryForThreads(threadIds: List<Long>, category: SmsCategory)
 
@@ -276,6 +282,9 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM reminders WHERE isAutoExtracted = 1 AND messageLocalId IN (:messageIds)")
+    suspend fun deleteAutoByMessageIds(messageIds: List<Long>)
+
     @Query("DELETE FROM reminders")
     suspend fun clearAll()
 }
@@ -320,6 +329,12 @@ interface ScheduledMessageDao {
 
     @Query("UPDATE scheduled_messages SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String)
+
+    @Query("SELECT * FROM scheduled_messages WHERE threadId IN (:threadIds) AND status = 'PENDING'")
+    suspend fun getPendingForThreadIds(threadIds: List<Long>): List<ScheduledMessageEntity>
+
+    @Query("DELETE FROM scheduled_messages WHERE threadId IN (:threadIds)")
+    suspend fun deleteByThreadIds(threadIds: List<Long>)
 
     @Query("DELETE FROM scheduled_messages WHERE id = :id")
     suspend fun delete(id: Long)

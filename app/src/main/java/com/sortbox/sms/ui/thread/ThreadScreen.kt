@@ -104,9 +104,11 @@ fun ThreadScreen(
     val messages by viewModel.messages.collectAsState()
     val scheduled by viewModel.scheduledMessages.collectAsState()
     val selectedSimId by viewModel.selectedSimId.collectAsState()
+    val enableSmartReplies by viewModel.enableSmartReplies.collectAsState()
     val listState = rememberLazyListState()
 
     var inputText by remember { mutableStateOf("") }
+    val latestInputText by androidx.compose.runtime.rememberUpdatedState(inputText)
     var draftInitialized by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showMoveDialog by remember { mutableStateOf(false) }
@@ -124,13 +126,15 @@ fun ThreadScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            viewModel.saveDraft(inputText)
+            viewModel.saveDraft(latestInputText)
         }
     }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            // Account for date divider header items inside the LazyColumn
+            val lastIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            listState.animateScrollToItem(lastIndex)
         }
     }
 
@@ -139,8 +143,8 @@ fun ThreadScreen(
         it.isOtp && !it.otpCode.isNullOrBlank() &&
             (System.currentTimeMillis() - it.timestamp) < 24L * 3600_000L
     }
-    val quickReplies = remember(lastIncoming?.body, thread?.category) {
-        if (thread?.category == SmsCategory.PERSONAL) QuickReplyGenerator.suggest(lastIncoming?.body)
+    val quickReplies = remember(lastIncoming?.body, thread?.category, enableSmartReplies) {
+        if (enableSmartReplies && thread?.category == SmsCategory.PERSONAL) QuickReplyGenerator.suggest(lastIncoming?.body)
         else emptyList()
     }
 
@@ -169,7 +173,10 @@ fun ThreadScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${thread?.address ?: ""} · ${thread?.category?.displayName ?: ""}",
+                                text = listOfNotNull(
+                                    thread?.address?.takeIf { it.isNotBlank() },
+                                    thread?.category?.displayName
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -212,9 +219,10 @@ fun ThreadScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Block, null) },
                                 onClick = {
                                     showMenu = false
-                                    viewModel.blockThread()
-                                    Toast.makeText(context, "Sender blocked", Toast.LENGTH_SHORT).show()
-                                    onBack()
+                                    viewModel.blockThread {
+                                        Toast.makeText(context, "Sender blocked", Toast.LENGTH_SHORT).show()
+                                        onBack()
+                                    }
                                 }
                             )
                             DropdownMenuItem(
@@ -579,10 +587,12 @@ fun ThreadScreen(
                         "In 1 hour" to (now + 3600_000L),
                         "In 3 hours" to (now + 3L * 3600_000L),
                         "Tomorrow morning (9:00 AM)" to Calendar.getInstance().apply {
-                            add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0)
+                            add(Calendar.DAY_OF_YEAR, 1)
+                            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
                         }.timeInMillis,
                         "Tomorrow evening (6:00 PM)" to Calendar.getInstance().apply {
-                            add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 18); set(Calendar.MINUTE, 0)
+                            add(Calendar.DAY_OF_YEAR, 1)
+                            set(Calendar.HOUR_OF_DAY, 18); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
                         }.timeInMillis
                     )
                     presets.forEach { (lbl, ts) ->

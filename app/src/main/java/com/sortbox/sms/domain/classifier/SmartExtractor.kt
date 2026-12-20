@@ -19,7 +19,7 @@ import java.util.Locale
 object SmartExtractor {
 
     private val otpContextRegex = Regex(
-        """\b(otp|one[- ]time[- ]password|verification code|security code|login code|auth(?:entication)? code|passcode|secret code|2fa|cvv|code to verify|verify your)\b""",
+        """\b(otp|one[- ]time[- ]password|verification code|security code|login code|auth(?:entication)? code|passcode|secret code|2fa|code to verify|verify your)\b""",
         RegexOption.IGNORE_CASE
     )
     private val otpNearCodeRegex = Regex(
@@ -78,12 +78,22 @@ object SmartExtractor {
         val rawCode = codeBeforeOtpRegex.find(body)?.groupValues?.get(1)
             ?: otpNearCodeRegex.find(body)?.groupValues?.get(1)
             ?: genericOtpDigitsRegex.findAll(body)
-                .map { it.groupValues[1] }
-                .firstOrNull { candidate ->
+                .mapNotNull { match ->
+                    val candidate = match.groupValues[1]
+                    val start = match.range.first
+                    val prefix = body.substring((start - 8).coerceAtLeast(0), start)
+                    // Skip account/card masks (e.g. XX4512, ****4512) and currency amounts (Rs.1500, $1500)
+                    if (Regex("""(?i)(?:xx+|\*+|rs\.?|inr|₹|\$|usd|eur|€|gbp|£)\s*$""").containsMatchIn(prefix)) {
+                        return@mapNotNull null
+                    }
                     // Skip likely calendar years
                     val asInt = candidate.toIntOrNull()
-                    !(candidate.length == 4 && asInt != null && asInt in 2020..2035)
+                    if (candidate.length == 4 && asInt != null && asInt in 2020..2035) {
+                        return@mapNotNull null
+                    }
+                    candidate
                 }
+                .firstOrNull()
             ?: return null
 
         val service = Formatters.displaySenderName(address, null)
@@ -277,10 +287,7 @@ object SmartExtractor {
             var year = match.groupValues[3].toIntOrNull() ?: return@let
             if (year < 100) year += 2000
             if (day in 1..31 && month in 0..11 && year in 2020..2035) {
-                return Calendar.getInstance().apply {
-                    set(year, month, day, 9, 0, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
+                strictDateMillis(year, month, day)?.let { return it }
             }
         }
 
@@ -290,10 +297,7 @@ object SmartExtractor {
             val year = match.groupValues[3].toIntOrNull()?.let { if (it < 100) it + 2000 else it }
                 ?: inferYear(refCal, month, day)
             if (day in 1..31) {
-                return Calendar.getInstance().apply {
-                    set(year, month, day, 9, 0, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
+                strictDateMillis(year, month, day)?.let { return it }
             }
         }
 
@@ -303,14 +307,22 @@ object SmartExtractor {
             val year = match.groupValues[3].toIntOrNull()?.let { if (it < 100) it + 2000 else it }
                 ?: inferYear(refCal, month, day)
             if (day in 1..31) {
-                return Calendar.getInstance().apply {
-                    set(year, month, day, 9, 0, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
+                strictDateMillis(year, month, day)?.let { return it }
             }
         }
 
         return null
+    }
+
+    private fun strictDateMillis(year: Int, month: Int, day: Int): Long? = try {
+        Calendar.getInstance().apply {
+            isLenient = false
+            clear()
+            set(year, month, day, 9, 0, 0)
+            timeInMillis // validates calendar day (rejects e.g. 31 Feb)
+        }.timeInMillis
+    } catch (_: Exception) {
+        null
     }
 
     private fun inferYear(refCal: Calendar, month: Int, day: Int): Int {

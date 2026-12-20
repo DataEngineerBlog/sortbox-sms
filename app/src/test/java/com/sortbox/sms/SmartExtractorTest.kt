@@ -119,4 +119,27 @@ class SmartExtractorTest {
         assertThat(paid).isNull()
         assertThat(cancelled).isNull()
     }
+
+    @Test
+    fun doesNotMisclassifyCvvWarningOrMaskedAccountAsOtp() {
+        val cvvWarning = SmartExtractor.extractOtp(
+            "VK-HDFCBK",
+            "Security tip: Never share your card CVV or PIN. Your bill of Rs.4500 is due."
+        )
+        val maskedAcct = SmartExtractor.extractOtp(
+            "VK-ICICIB",
+            "Verify your alert settings for A/c XX4512 by visiting our branch."
+        )
+        assertThat(cvvWarning).isNull()
+        assertThat(maskedAcct).isNull()
+    }
+
+    @Test
+    fun rejectsImpossibleCalendarDate() {
+        val parsed = SmartExtractor.parseDateFromText(
+            "Your bill is due on 31 Feb 2027.",
+            referenceTimestamp = 1766188800000L
+        )
+        assertThat(parsed).isNull()
+    }
 }

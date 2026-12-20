@@ -55,19 +55,21 @@ class SmsSender(private val context: Context) {
             val deliveryIntents = ArrayList<PendingIntent>()
 
             for (i in parts.indices) {
-                val requestCode = (localMessageId * 100 + i).toInt()
+                val requestCode = ((localMessageId * 10 + i) and 0x3FFFFFFF).toInt()
                 val sentIntent = Intent(context, SmsSentStatusReceiver::class.java).apply {
                     action = SmsSentStatusReceiver.ACTION_SMS_SENT
+                    data = android.net.Uri.parse("sortbox://sent/$localMessageId/$i")
                     putExtra(SmsSentStatusReceiver.EXTRA_LOCAL_ID, localMessageId)
                     putExtra(SmsSentStatusReceiver.EXTRA_IS_LAST_PART, i == parts.lastIndex)
                 }
                 val deliveredIntent = Intent(context, SmsSentStatusReceiver::class.java).apply {
                     action = SmsSentStatusReceiver.ACTION_SMS_DELIVERED
+                    data = android.net.Uri.parse("sortbox://delivered/$localMessageId/$i")
                     putExtra(SmsSentStatusReceiver.EXTRA_LOCAL_ID, localMessageId)
                     putExtra(SmsSentStatusReceiver.EXTRA_IS_LAST_PART, i == parts.lastIndex)
                 }
                 sentIntents.add(PendingIntent.getBroadcast(context, requestCode, sentIntent, sentFlags))
-                deliveryIntents.add(PendingIntent.getBroadcast(context, requestCode + 50_000, deliveredIntent, sentFlags))
+                deliveryIntents.add(PendingIntent.getBroadcast(context, requestCode, deliveredIntent, sentFlags))
             }
 
             if (parts.size == 1) {

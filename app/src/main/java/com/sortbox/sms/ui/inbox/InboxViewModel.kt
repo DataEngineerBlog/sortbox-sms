@@ -117,18 +117,22 @@ class InboxViewModel(private val repository: SmsRepository) : ViewModel() {
         viewModelScope.launch { repository.markThreadsRead(unreadIds) }
     }
 
-    fun starSelected(starred: Boolean) {
-        val ids = _selectedIds.value.toList()
+    fun toggleStarSelected() {
+        val ids = _selectedIds.value
+        val all = personalThreads.value + transactionThreads.value + promotionThreads.value
+        val shouldStar = all.filter { it.threadId in ids }.any { !it.isStarred }
         viewModelScope.launch {
-            repository.setStarredThreads(ids, starred)
+            repository.setStarredThreads(ids.toList(), shouldStar)
             clearSelection()
         }
     }
 
-    fun pinSelected(pinned: Boolean) {
-        val ids = _selectedIds.value.toList()
+    fun togglePinSelected() {
+        val ids = _selectedIds.value
+        val all = personalThreads.value + transactionThreads.value + promotionThreads.value
+        val shouldPin = all.filter { it.threadId in ids }.any { !it.isPinned }
         viewModelScope.launch {
-            repository.setPinnedThreads(ids, pinned)
+            repository.setPinnedThreads(ids.toList(), shouldPin)
             clearSelection()
         }
     }

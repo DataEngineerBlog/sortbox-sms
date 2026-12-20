@@ -32,15 +32,21 @@ class ScheduledSmsWorker(
         }
 
         return try {
-            app.repository.sendNewMessage(
+            val (_, sentOk) = app.repository.sendNewMessageWithStatus(
                 recipientAddress = scheduled.recipientAddress,
                 body = scheduled.body,
                 existingThreadId = scheduled.threadId.takeIf { it > 0 },
                 subscriptionId = scheduled.subscriptionId
             )
-            app.database.scheduledMessageDao().updateStatus(scheduledId, "SENT")
-            NotificationHelper.showScheduledStatusNotification(applicationContext, scheduled.recipientName, true)
-            Result.success()
+            if (sentOk) {
+                app.database.scheduledMessageDao().updateStatus(scheduledId, "SENT")
+                NotificationHelper.showScheduledStatusNotification(applicationContext, scheduled.recipientName, true)
+                Result.success()
+            } else {
+                app.database.scheduledMessageDao().updateStatus(scheduledId, "FAILED")
+                NotificationHelper.showScheduledStatusNotification(applicationContext, scheduled.recipientName, false)
+                Result.failure()
+            }
         } catch (_: Exception) {
             app.database.scheduledMessageDao().updateStatus(scheduledId, "FAILED")
             NotificationHelper.showScheduledStatusNotification(applicationContext, scheduled.recipientName, false)

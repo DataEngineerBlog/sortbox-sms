@@ -102,6 +102,8 @@ fun HomeInboxScreen(
     inboxViewModel: InboxViewModel,
     remindersViewModel: RemindersViewModel,
     isDefaultSms: Boolean,
+    requestedTab: Int? = null,
+    onTabRequestHandled: () -> Unit = {},
     onRequestDefaultSms: () -> Unit,
     onOpenThread: (Long) -> Unit,
     onOpenCompose: () -> Unit,
@@ -118,6 +120,12 @@ fun HomeInboxScreen(
     onOpenPrivacy: () -> Unit
 ) {
     var currentTab by rememberSaveable { mutableIntStateOf(0) } // 0=Personal, 1=Transactions, 2=Promotions, 3=Reminders
+    androidx.compose.runtime.LaunchedEffect(requestedTab) {
+        if (requestedTab != null && requestedTab in 0..3) {
+            currentTab = requestedTab
+            onTabRequestHandled()
+        }
+    }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showMoveDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -233,14 +241,20 @@ fun HomeInboxScreen(
                             IconButton(onClick = { inboxViewModel.markSelectedRead() }) {
                                 Icon(Icons.Outlined.MarkEmailRead, contentDescription = "Mark read")
                             }
-                            IconButton(onClick = { inboxViewModel.pinSelected(true) }) {
-                                Icon(Icons.Outlined.PushPin, contentDescription = "Pin")
+                            IconButton(onClick = { inboxViewModel.togglePinSelected() }) {
+                                Icon(Icons.Outlined.PushPin, contentDescription = "Pin or unpin")
+                            }
+                            IconButton(onClick = { inboxViewModel.toggleStarSelected() }) {
+                                Icon(Icons.Outlined.StarOutline, contentDescription = "Star or unstar")
                             }
                             IconButton(onClick = { showMoveDialog = true }) {
                                 Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = "Move category")
                             }
                             IconButton(onClick = { inboxViewModel.archiveThreads(selectedIds.toList()) }) {
                                 Icon(Icons.Outlined.Archive, contentDescription = "Archive")
+                            }
+                            IconButton(onClick = { inboxViewModel.blockSelected() }) {
+                                Icon(Icons.Outlined.Block, contentDescription = "Block sender")
                             }
                             IconButton(onClick = { showDeleteConfirm = true }) {
                                 Icon(Icons.Outlined.Delete, contentDescription = "Delete")

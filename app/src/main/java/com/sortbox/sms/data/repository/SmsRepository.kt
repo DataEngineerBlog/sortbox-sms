@@ -95,6 +95,11 @@ class SmsRepository(
             for ((threadId, items) in grouped) {
                 processed++
                 onProgress?.invoke(processed.toFloat() / totalGroups.toFloat())
+                // Skip rows with invalid/missing thread_id from grouping into a single phantom "-1" thread
+                val safeThreadId = if (threadId > 0L) threadId else {
+                    val firstAddr = items.firstOrNull { it.address.isNotBlank() }?.address ?: "Unknown"
+                    telephony.getOrCreateThreadId(firstAddr).takeIf { it > 0L } ?: continue
+                }
                 val sorted = items.sortedBy { it.dateMillis }
                 val latestRaw = sorted.last()
                 val rawAddress = latestRaw.address.ifBlank { sorted.firstOrNull { it.address.isNotBlank() }?.address ?: "Unknown" }
@@ -102,7 +107,7 @@ class SmsRepository(
                 val cachedContact = contactLookup.lookup(rawAddress)
                 val isSavedContact = cachedContact.name != null
                 val displayName = Formatters.displaySenderName(rawAddress, cachedContact.name)
-                val existingThread = existingThreads[threadId]
+                val existingThread = existingThreads[safeThreadId]
                 val ruleCategory = senderRules[normalized]?.category
                     ?: if (existingThread?.isCategoryUserLocked == true) existingThread.category else null
 
@@ -142,7 +147,7 @@ class SmsRepository(
                         newMessagesToInsert.add(
                             MessageEntity(
                                 systemSmsId = raw.id,
-                                threadId = threadId,
+                                threadId = safeThreadId,
                                 address = raw.address,
                                 normalizedAddress = normalized,
                                 body = raw.body,
@@ -182,7 +187,7 @@ class SmsRepository(
 
                 threadsToUpsert.add(
                     ThreadEntity(
-                        threadId = threadId,
+                        threadId = safeThreadId,
                         address = rawAddress,
                         normalizedAddress = normalized,
                         displayName = displayName,
@@ -321,6 +326,7 @@ class SmsRepository(
         timestampMillis: Long,
         subscriptionId: Int = -1
     ): Pair<MessageEntity, ThreadEntity> = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
         val (sysSmsId, sysThreadId) = telephony.insertReceivedSms(address, body, timestampMillis, subscriptionId)
         val normalized = Formatters.normalizePhoneKey(address)
         val resolvedThreadId = if (sysThreadId > 0) {
@@ -388,6 +394,7 @@ class SmsRepository(
         )
         db.threadDao().upsert(thread)
         savedMsg to thread
+        }
     }
 
     suspend fun sendNewMessage(
@@ -395,7 +402,14 @@ class SmsRepository(
         body: String,
         existingThreadId: Long? = null,
         subscriptionId: Int = -1
-    ): Long = withContext(Dispatchers.IO) {
+    ): Long = sendNewMessageWithStatus(recipientAddress, body, existingThreadId, subscriptionId).first
+
+    suspend fun sendNewMessageWithStatus(
+        recipientAddress: String,
+        body: String,
+        existingThreadId: Long? = null,
+        subscriptionId: Int = -1
+    ): Pair<Long, Boolean> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val normalized = Formatters.normalizePhoneKey(recipientAddress)
         val (sysSmsId, sysThreadId) = telephony.insertSentSms(recipientAddress, body, now, subscriptionId)
@@ -425,6 +439,7 @@ class SmsRepository(
         val sentOk = smsSender.sendSms(recipientAddress, body, localId, subscriptionId)
         if (!sentOk) {
             db.messageDao().updateDeliveryStatus(localId, DeliveryStatus.FAILED, MessageType.FAILED)
+            telephony.updateSmsType(sysSmsId, android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED)
         }
 
         val updatedThread = (existingThread ?: ThreadEntity(
@@ -439,11 +454,12 @@ class SmsRepository(
         )).copy(
             snippet = body.replace('\n', ' ').trim(),
             lastTimestamp = now,
+            isArchived = false,
             messageCount = (existingThread?.messageCount ?: 0) + 1,
             draftText = ""
         )
         db.threadDao().upsert(updatedThread)
-        threadId
+        threadId to sentOk
     }
 
     suspend fun retrySend(localMessageId: Long) = withContext(Dispatchers.IO) {
@@ -526,12 +542,20 @@ class SmsRepository(
 
     suspend fun deleteSenderRule(normalizedAddress: String) = withContext(Dispatchers.IO) {
         db.senderRuleDao().delete(normalizedAddress)
+        db.threadDao().unlockCategoryByAddress(normalizedAddress)
     }
 
     suspend fun deleteThreads(threadIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (threadIds.isEmpty()) return@withContext
+        val pendingScheduled = db.scheduledMessageDao().getPendingForThreadIds(threadIds)
+        pendingScheduled.forEach { com.sortbox.sms.data.worker.ScheduledSmsWorker.cancel(context, it.workRequestId) }
+        db.scheduledMessageDao().deleteByThreadIds(threadIds)
         threadIds.forEach { id ->
             val msgs = db.messageDao().getByThread(id).map { it.localId }
-            if (msgs.isNotEmpty()) db.transactionDao().deleteByMessageIds(msgs)
+            if (msgs.isNotEmpty()) {
+                db.transactionDao().deleteByMessageIds(msgs)
+                db.reminderDao().deleteAutoByMessageIds(msgs)
+            }
             telephony.deleteThread(id)
         }
         db.messageDao().deleteByThreadIds(threadIds)
@@ -541,6 +565,7 @@ class SmsRepository(
     suspend fun deleteMessage(localId: Long) = withContext(Dispatchers.IO) {
         val msg = db.messageDao().getByLocalId(localId) ?: return@withContext
         db.transactionDao().deleteByMessageIds(listOf(localId))
+        db.reminderDao().deleteAutoByMessageIds(listOf(localId))
         telephony.deleteSmsById(msg.systemSmsId)
         db.messageDao().deleteByLocalIds(listOf(localId))
         val remaining = db.messageDao().getByThread(msg.threadId)
@@ -548,12 +573,19 @@ class SmsRepository(
             db.threadDao().deleteByIds(listOf(msg.threadId))
         } else {
             val latest = remaining.last()
+            val latestOtp = remaining.lastOrNull { it.isOtp && !it.otpCode.isNullOrBlank() }
+            val unreadCount = remaining.count { !it.isRead && it.type == MessageType.RECEIVED }
             db.threadDao().getThread(msg.threadId)?.let { thread ->
                 db.threadDao().upsert(
                     thread.copy(
                         snippet = latest.body.replace('\n', ' ').trim(),
                         lastTimestamp = latest.timestamp,
-                        messageCount = remaining.size
+                        messageCount = remaining.size,
+                        unreadCount = unreadCount,
+                        latestOtpCode = latestOtp?.otpCode,
+                        latestOtpTimestamp = latestOtp?.timestamp ?: 0L,
+                        latestBadgeText = latest.smartSummary,
+                        latestBadgeType = latest.smartSummaryType
                     )
                 )
             }

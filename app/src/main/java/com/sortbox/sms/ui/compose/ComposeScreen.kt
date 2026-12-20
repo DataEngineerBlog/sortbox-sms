@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.sortbox.sms.core.model.ContactEntry
 import com.sortbox.sms.data.repository.SmsRepository
 import com.sortbox.sms.ui.components.SenderAvatar
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -154,9 +155,14 @@ fun ComposeScreen(
                 onClick = {
                     isSending = true
                     scope.launch {
+                        val settings = repository.preferences.settingsFlow.first()
+                        val raw = messageBody.trim()
+                        val finalBody = if (settings.enableSignature && settings.signatureText.isNotBlank()) {
+                            "$raw\n${settings.signatureText.trim()}"
+                        } else raw
                         val threadId = repository.sendNewMessage(
                             recipientAddress = recipient.trim(),
-                            body = messageBody.trim(),
+                            body = finalBody,
                             subscriptionId = selectedSimId
                         )
                         isSending = false
