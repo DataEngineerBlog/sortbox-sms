@@ -105,6 +105,39 @@ object Formatters {
     fun formatMonthYear(timestampMillis: Long): String =
         SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(timestampMillis))
 
+    fun formatMonthChipLabel(yearMonth: String): String {
+        return try {
+            val sdfIn = SimpleDateFormat("yyyy-MM", Locale.US)
+            val date = sdfIn.parse(yearMonth) ?: return yearMonth
+            SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(date)
+        } catch (_: Exception) {
+            yearMonth
+        }
+    }
+
+    fun formatDueCountdown(dueAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+        val startToday = startOfTodayMillis(nowMillis)
+        val startDue = startOfTodayMillis(dueAtMillis)
+        val days = ((startDue - startToday) / (24L * 3600_000L)).toInt()
+        return when {
+            days < 0 -> if (days == -1) "Yesterday" else "${-days}d ago"
+            days == 0 -> "Today"
+            days == 1 -> "Tomorrow"
+            days <= 30 -> "In $days days"
+            else -> formatShortDate(dueAtMillis)
+        }
+    }
+
+    fun formatPhoneDisplay(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.any { it.isLetter() }) return trimmed
+        return if (trimmed.startsWith("+91") && trimmed.length == 13 && trimmed.drop(1).all { it.isDigit() }) {
+            "+91 ${trimmed.substring(3, 8)} ${trimmed.substring(8)}"
+        } else {
+            trimmed
+        }
+    }
+
     fun startOfTodayMillis(nowMillis: Long = System.currentTimeMillis()): Long =
         Calendar.getInstance().apply {
             timeInMillis = nowMillis

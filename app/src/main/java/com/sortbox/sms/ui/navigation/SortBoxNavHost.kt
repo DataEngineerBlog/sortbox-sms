@@ -87,9 +87,12 @@ fun SortBoxNavHost(
         composable(Routes.HOME) {
             val inboxVm: InboxViewModel = viewModel(factory = InboxViewModel.Factory(app.repository))
             val remindersVm: RemindersViewModel = viewModel(factory = RemindersViewModel.Factory(app.repository))
+            val financeVm: FinanceViewModel = viewModel(factory = FinanceViewModel.Factory(app.repository))
             HomeInboxScreen(
+                repository = app.repository,
                 inboxViewModel = inboxVm,
                 remindersViewModel = remindersVm,
+                financeViewModel = financeVm,
                 isDefaultSms = isDefaultSms,
                 requestedTab = pendingOpenTab,
                 onTabRequestHandled = onConsumePendingIntent,

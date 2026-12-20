@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Shield
@@ -141,6 +142,12 @@ fun SenderAvatar(
                 tint = Color.White,
                 modifier = Modifier.size(size * 0.48f)
             )
+            displayName.none { it.isLetter() } -> Icon(
+                Icons.Outlined.Person,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(size * 0.54f)
+            )
             else -> Text(
                 text = Formatters.senderInitials(displayName),
                 color = Color.White,
@@ -159,7 +166,8 @@ fun SmartBadgeChip(
     showCopyIcon: Boolean = false
 ) {
     val (bg, fg) = when (badgeType) {
-        "OTP" -> SemanticOtpBg to SemanticOtpFg
+        "OTP" -> MaterialTheme.colorScheme.primary to Color.White
+        "OTP_SOFT" -> SemanticOtpBg to SemanticOtpFg
         "TXN_CREDIT" -> SemanticCreditBg to SemanticCreditFg
         "TXN_DEBIT" -> SemanticDebitBg to SemanticDebitFg
         "BILL" -> SemanticBillBg to SemanticBillFg
@@ -168,18 +176,30 @@ fun SmartBadgeChip(
         else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val shape = if (badgeType == "OTP") RoundedCornerShape(999.dp) else RoundedCornerShape(8.dp)
     Surface(
         color = bg,
-        shape = RoundedCornerShape(8.dp),
+        shape = shape,
         modifier = if (onClick != null) {
-            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onClick() }
+            Modifier.clip(shape).clickable { onClick() }
         } else Modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(
+                horizontal = if (badgeType == "OTP") 12.dp else 8.dp,
+                vertical = if (badgeType == "OTP") 5.dp else 4.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            if (showCopyIcon && badgeType == "OTP") {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = "Copy",
+                    tint = fg,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
@@ -188,7 +208,7 @@ fun SmartBadgeChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (showCopyIcon) {
+            if (showCopyIcon && badgeType != "OTP") {
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = "Copy",
@@ -252,7 +272,7 @@ fun SwipeableThreadRow(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = thread.displayName,
+                            text = Formatters.formatPhoneDisplay(thread.displayName),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,

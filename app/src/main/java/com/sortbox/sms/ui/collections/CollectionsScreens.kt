@@ -1,6 +1,7 @@
 package com.sortbox.sms.ui.collections
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +61,6 @@ fun StarredScreen(
     onBack: () -> Unit,
     onOpenThread: (Long) -> Unit
 ) {
-    val starredMessages by repository.observeStarredMessages().collectAsState(initial = emptyList())
-    val starredThreads by repository.observeStarredThreads().collectAsState(initial = emptyList())
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -71,47 +69,59 @@ fun StarredScreen(
             )
         }
     ) { padding ->
-        if (starredMessages.isEmpty() && starredThreads.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                EmptyStateView(
-                    Icons.Outlined.StarOutline,
-                    "No starred messages",
-                    "Long-press any important message or conversation to star it. Starred items are protected from auto-delete."
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(starredMessages, key = { "m_${it.localId}" }) { msg ->
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenThread(msg.threadId) }
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(Formatters.displaySenderName(msg.address, null), style = MaterialTheme.typography.titleSmall)
-                                Text(Formatters.formatListTimestamp(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(msg.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            StarredContent(repository = repository, onOpenThread = onOpenThread)
+        }
+    }
+}
+
+@Composable
+fun StarredContent(
+    repository: SmsRepository,
+    onOpenThread: (Long) -> Unit
+) {
+    val starredMessages by repository.observeStarredMessages().collectAsState(initial = emptyList())
+    val starredThreads by repository.observeStarredThreads().collectAsState(initial = emptyList())
+
+    if (starredMessages.isEmpty() && starredThreads.isEmpty()) {
+        EmptyStateView(
+            Icons.Outlined.StarOutline,
+            "No starred messages",
+            "Long-press any important message or conversation to star it. Starred items are protected from auto-delete."
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(starredMessages, key = { "m_${it.localId}" }) { msg ->
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenThread(msg.threadId) }
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(Formatters.displaySenderName(msg.address, null), style = MaterialTheme.typography.titleSmall)
+                            Text(Formatters.formatListTimestamp(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text(msg.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                items(starredThreads, key = { "t_${it.threadId}" }) { thread ->
-                    SwipeableThreadRow(
-                        thread = thread,
-                        isSelected = false,
-                        enableSwipe = false,
-                        onClick = { onOpenThread(thread.threadId) },
-                        onLongClick = {},
-                        onSwipeArchive = {},
-                        onSwipeToggleRead = {}
-                    )
-                }
+            }
+            items(starredThreads, key = { "t_${it.threadId}" }) { thread ->
+                SwipeableThreadRow(
+                    thread = thread,
+                    isSelected = false,
+                    enableSwipe = false,
+                    onClick = { onOpenThread(thread.threadId) },
+                    onLongClick = {},
+                    onSwipeArchive = {},
+                    onSwipeToggleRead = {}
+                )
             }
         }
     }
@@ -241,9 +251,6 @@ fun OffersScreen(
     onBack: () -> Unit,
     onOpenThread: (Long) -> Unit
 ) {
-    val offers by repository.observeOffers().collectAsState(initial = emptyList())
-    val context = LocalContext.current
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -252,46 +259,58 @@ fun OffersScreen(
             )
         }
     ) { padding ->
-        if (offers.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                EmptyStateView(
-                    Icons.Outlined.LocalOffer,
-                    "No active coupon offers",
-                    "Promotional messages containing discounts, cashback, or coupon codes are gathered here."
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(offers, key = { it.localId }) { msg ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenThread(msg.threadId) }
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(Formatters.displaySenderName(msg.address, null), style = MaterialTheme.typography.titleSmall)
-                                Text(Formatters.formatShortDate(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            OffersContent(repository = repository, onOpenThread = onOpenThread)
+        }
+    }
+}
+
+@Composable
+fun OffersContent(
+    repository: SmsRepository,
+    onOpenThread: (Long) -> Unit
+) {
+    val offers by repository.observeOffers().collectAsState(initial = emptyList())
+    val context = LocalContext.current
+
+    if (offers.isEmpty()) {
+        EmptyStateView(
+            Icons.Outlined.LocalOffer,
+            "No active coupon offers",
+            "Promotional messages containing discounts, cashback, or coupon codes are gathered here."
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(offers, key = { it.localId }) { msg ->
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenThread(msg.threadId) }
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(Formatters.displaySenderName(msg.address, null), style = MaterialTheme.typography.titleSmall)
+                            Text(Formatters.formatShortDate(msg.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(msg.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            msg.discountHighlight?.let {
+                                SmartBadgeChip(it, "OFFER")
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(msg.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                msg.discountHighlight?.let {
-                                    SmartBadgeChip(it, "OFFER")
-                                }
-                                msg.couponCode?.let { code ->
-                                    SmartBadgeChip(
-                                        text = "Copy $code",
-                                        badgeType = "OTP",
-                                        showCopyIcon = true,
-                                        onClick = { copyTextWithToast(context, "Coupon", code) }
-                                    )
-                                }
+                            msg.couponCode?.let { code ->
+                                SmartBadgeChip(
+                                    text = "Copy $code",
+                                    badgeType = "OTP",
+                                    showCopyIcon = true,
+                                    onClick = { copyTextWithToast(context, "Coupon", code) }
+                                )
                             }
                         }
                     }

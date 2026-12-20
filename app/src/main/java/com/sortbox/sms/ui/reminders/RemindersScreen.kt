@@ -1,5 +1,6 @@
 package com.sortbox.sms.ui.reminders
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -229,23 +232,24 @@ private fun ReminderCard(
     }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(bg),
+                    modifier = Modifier.size(42.dp).clip(CircleShape).background(bg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+                    Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(21.dp))
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = reminder.title,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         textDecoration = if (reminder.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                     )
@@ -255,31 +259,64 @@ private fun ReminderCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                reminder.amount?.let { amt ->
+                if (reminder.amount != null) {
                     Text(
-                        text = Formatters.formatCurrency(amt, reminder.currency),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = Formatters.formatCurrency(reminder.amount, reminder.currency),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = fg
                     )
+                } else if (!reminder.isCompleted) {
+                    val countdown = Formatters.formatDueCountdown(reminder.dueAtMillis)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isPast) SemanticBillBg else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    ) {
+                        Text(
+                            text = countdown,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = buildString {
+                    if (isPast) append("Past · ")
+                    append("Due ${Formatters.formatShortDate(reminder.dueAtMillis)}")
+                    if (reminder.isAutoExtracted) append(" · Auto-detected")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 54.dp)
+            )
             Spacer(modifier = Modifier.height(10.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(start = 54.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = buildString {
-                        if (isPast) append("Past · ")
-                        append("Due ${Formatters.formatShortDate(reminder.dueAtMillis)}")
-                        if (reminder.isAutoExtracted) append(" · Auto-detected")
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row {
+                if (reminder.threadId != null) {
+                    OutlinedButton(
+                        onClick = onClick,
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        modifier = Modifier.height(34.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            "View SMS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(onClick = onComplete, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Outlined.CheckCircle,

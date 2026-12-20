@@ -1,5 +1,6 @@
 package com.sortbox.sms.ui.finance
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,6 +105,29 @@ fun FinanceScreen(
     onBack: () -> Unit,
     onOpenThread: (Long) -> Unit
 ) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                title = { Text("Finance Insights", fontWeight = FontWeight.Bold) }
+            )
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            FinanceContent(viewModel = viewModel, onOpenThread = onOpenThread)
+        }
+    }
+}
+
+@Composable
+fun FinanceContent(
+    viewModel: FinanceViewModel,
+    onOpenThread: (Long) -> Unit
+) {
     val months by viewModel.months.collectAsState()
     val selectedMonth by viewModel.selectedMonth.collectAsState()
     val transactions by viewModel.transactions.collectAsState()
@@ -146,166 +170,123 @@ fun FinanceScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+    if (transactions.isEmpty() && months.isEmpty()) {
+        EmptyStateView(
+            icon = Icons.Outlined.AccountBalanceWallet,
+            title = "No financial SMS found yet",
+            subtitle = "Once bank debits, UPI payments, or salary credits arrive, your spend summary and accounts appear here automatically."
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (months.isNotEmpty()) {
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(months) { m ->
+                            FilterChip(
+                                selected = m == selectedMonth,
+                                onClick = { viewModel.selectMonth(m) },
+                                label = { Text(Formatters.formatMonthChipLabel(m)) }
+                            )
+                        }
                     }
-                },
-                title = { Text("Finance Insights", fontWeight = FontWeight.Bold) }
-            )
-        }
-    ) { padding ->
-        if (transactions.isEmpty() && months.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                EmptyStateView(
-                    icon = Icons.Outlined.AccountBalanceWallet,
-                    title = "No financial SMS found yet",
-                    subtitle = "Once bank debits, UPI payments, or salary credits arrive, your spend summary and accounts appear here automatically."
-                )
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                if (months.isNotEmpty()) {
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(months) { m ->
-                                FilterChip(
-                                    selected = m == selectedMonth,
-                                    onClick = { viewModel.selectMonth(m) },
-                                    label = { Text(m) }
+
+            // Summary Spend vs Income card
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "Month Summary · ${Formatters.formatMonthChipLabel(selectedMonth)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("Total Spent", style = MaterialTheme.typography.bodySmall, color = SemanticDebitFg)
+                                Text(
+                                    Formatters.formatCurrency(totalDebit, primaryCurrency),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Total Received", style = MaterialTheme.typography.bodySmall, color = SemanticCreditFg)
+                                Text(
+                                    Formatters.formatCurrency(totalCredit, primaryCurrency),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = SemanticCreditFg
                                 )
                             }
                         }
                     }
                 }
+            }
 
-                // Summary Spend vs Income card
+            // Spend Breakdown Donut + Bars
+            if (categoryBreakdown.isNotEmpty() && totalDebit > 0) {
                 item {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "Month Summary · $selectedMonth",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("Spending Breakdown", style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(14.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text("Total Spent", style = MaterialTheme.typography.bodySmall, color = SemanticDebitFg)
-                                    Text(
-                                        Formatters.formatCurrency(totalDebit, primaryCurrency),
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("Total Received", style = MaterialTheme.typography.bodySmall, color = SemanticCreditFg)
-                                    Text(
-                                        Formatters.formatCurrency(totalCredit, primaryCurrency),
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = SemanticCreditFg
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Spend Breakdown Donut + Bars
-                if (categoryBreakdown.isNotEmpty() && totalDebit > 0) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("Spending Breakdown", style = MaterialTheme.typography.titleMedium)
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(modifier = Modifier.size(110.dp), contentAlignment = Alignment.Center) {
-                                        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-                                            var startAngle = -90f
-                                            categoryBreakdown.forEachIndexed { idx, entry ->
-                                                val sweep = ((entry.value / totalDebit) * 360.0).toFloat()
-                                                drawArc(
-                                                    color = AvatarPalette[idx % AvatarPalette.size],
-                                                    startAngle = startAngle,
-                                                    sweepAngle = sweep.coerceAtLeast(2f),
-                                                    useCenter = false,
-                                                    style = Stroke(width = 22f, cap = StrokeCap.Butt)
-                                                )
-                                                startAngle += sweep
-                                            }
-                                        }
-                                        Text(
-                                            "${categoryBreakdown.size}\ncats",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(16.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        categoryBreakdown.take(5).forEachIndexed { idx, (cat, amt) ->
-                                            val pct = (amt / totalDebit).toFloat()
-                                            Column {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(cat, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                                    Text(Formatters.formatCurrency(amt, primaryCurrency), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                                                }
-                                                Spacer(modifier = Modifier.height(3.dp))
-                                                LinearProgressIndicator(
-                                                    progress = { pct.coerceIn(0f, 1f) },
-                                                    color = AvatarPalette[idx % AvatarPalette.size],
-                                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
-                                                )
-                                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.size(116.dp), contentAlignment = Alignment.Center) {
+                                    Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                                        var startAngle = -90f
+                                        categoryBreakdown.forEachIndexed { idx, entry ->
+                                            val sweep = ((entry.value / totalDebit) * 360.0).toFloat()
+                                            drawArc(
+                                                color = AvatarPalette[idx % AvatarPalette.size],
+                                                startAngle = startAngle,
+                                                sweepAngle = sweep.coerceAtLeast(2f),
+                                                useCenter = false,
+                                                style = Stroke(width = 24f, cap = StrokeCap.Butt)
+                                            )
+                                            startAngle += sweep
                                         }
                                     }
+                                    Text(
+                                        "${categoryBreakdown.size}\n${if (categoryBreakdown.size == 1) "category" else "categories"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
                                 }
-                            }
-                        }
-                    }
-                }
-
-                // Accounts detected
-                if (accountSummaries.isNotEmpty()) {
-                    item {
-                        Text("Accounts & Cards", style = MaterialTheme.typography.titleMedium)
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(accountSummaries.entries.toList()) { (label, latestTxn) ->
-                                Card(
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(14.dp).width(168.dp)) {
-                                        Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                        latestTxn?.balanceAfter?.let { bal ->
-                                            Text(
-                                                "Bal: ${Formatters.formatCurrency(bal, latestTxn.currency)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = SemanticCreditFg
+                                    categoryBreakdown.take(5).forEachIndexed { idx, (cat, amt) ->
+                                        val pct = (amt / totalDebit).toFloat()
+                                        Column {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(cat, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                                Text(Formatters.formatCurrency(amt, primaryCurrency), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                            }
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            LinearProgressIndicator(
+                                                progress = { pct.coerceIn(0f, 1f) },
+                                                color = AvatarPalette[idx % AvatarPalette.size],
+                                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
                                             )
                                         }
                                     }
@@ -314,72 +295,104 @@ fun FinanceScreen(
                         }
                     }
                 }
+            }
 
-                // Transaction Ledger
+            // Accounts detected
+            if (accountSummaries.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Transactions (${visibleTxns.size})", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("All", "Debits", "Credits").forEach { lbl ->
-                                FilterChip(
-                                    selected = kindFilter == lbl,
-                                    onClick = { kindFilter = lbl },
-                                    label = { Text(lbl) }
-                                )
+                    Text("Accounts & Cards", style = MaterialTheme.typography.titleMedium)
+                }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(accountSummaries.entries.toList()) { (label, latestTxn) ->
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp).width(168.dp)) {
+                                    Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    latestTxn?.balanceAfter?.let { bal ->
+                                        Text(
+                                            "Bal: ${Formatters.formatCurrency(bal, latestTxn.currency)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = SemanticCreditFg
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
 
-                items(visibleTxns, key = { it.id }) { txn ->
-                    val isCredit = txn.kind == TransactionKind.CREDIT || txn.kind == TransactionKind.REFUND
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenThread(txn.threadId) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isCredit) SemanticCreditBg else SemanticDebitBg),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    if (isCredit) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
-                                    contentDescription = null,
-                                    tint = if (isCredit) SemanticCreditFg else SemanticDebitFg,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    txn.merchant ?: txn.senderName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    "${txn.instrument.label} · ${txn.spendCategory} · ${Formatters.formatShortDate(txn.timestamp)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                "${if (isCredit) "+" else "-"}${Formatters.formatCurrency(txn.amount, txn.currency)}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isCredit) SemanticCreditFg else SemanticDebitFg
+            // Transaction Ledger
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Transactions (${visibleTxns.size})", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("All", "Debits", "Credits").forEach { lbl ->
+                            FilterChip(
+                                selected = kindFilter == lbl,
+                                onClick = { kindFilter = lbl },
+                                label = { Text(lbl) }
                             )
                         }
+                    }
+                }
+            }
+
+            items(visibleTxns, key = { it.id }) { txn ->
+                val isCredit = txn.kind == TransactionKind.CREDIT || txn.kind == TransactionKind.REFUND
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenThread(txn.threadId) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(if (isCredit) SemanticCreditBg else SemanticDebitBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (isCredit) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
+                                contentDescription = null,
+                                tint = if (isCredit) SemanticCreditFg else SemanticDebitFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                txn.merchant ?: txn.senderName,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1
+                            )
+                            Text(
+                                "${txn.instrument.label} · ${txn.spendCategory} · ${Formatters.formatShortDate(txn.timestamp)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            "${if (isCredit) "+" else "-"}${Formatters.formatCurrency(txn.amount, txn.currency)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCredit) SemanticCreditFg else SemanticDebitFg
+                        )
                     }
                 }
             }

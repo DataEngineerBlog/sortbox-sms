@@ -215,7 +215,7 @@ object NotificationHelper {
             if (reminder.threadId != null && reminder.threadId > 0L) {
                 putExtra(EXTRA_OPEN_THREAD_ID, reminder.threadId)
             } else {
-                putExtra(EXTRA_OPEN_TAB, 3)
+                putExtra(EXTRA_OPEN_TAB, 1) // Reminders top tab
             }
         }
         val pi = PendingIntent.getActivity(
