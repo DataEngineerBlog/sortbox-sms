@@ -364,33 +364,56 @@ fun HomeInboxScreen(
                                 onClick = {
                                     topTab = idx
                                     inboxViewModel.clearSelection()
-                                },
-                                text = {
+                                }
+                            ) {
+                                Box(
+                                    modifier = Modifier.height(48.dp).padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     if (idx == 1 && reminderCount > 0) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
                                                 label,
                                                 maxLines = 1,
+                                                softWrap = false,
+                                                style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = if (topTab == idx) FontWeight.SemiBold else FontWeight.Medium,
                                                 color = if (topTab == idx) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                                Text(if (reminderCount > 99) "99+" else "$reminderCount")
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .background(
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        shape = androidx.compose.foundation.shape.CircleShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (reminderCount > 9) "9+" else "$reminderCount",
+                                                    color = androidx.compose.ui.graphics.Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
                                             }
                                         }
                                     } else {
                                         Text(
                                             label,
                                             maxLines = 1,
+                                            softWrap = false,
+                                            style = MaterialTheme.typography.labelLarge,
                                             fontWeight = if (topTab == idx) FontWeight.SemiBold else FontWeight.Medium,
                                             color = if (topTab == idx) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
-                            )
+                            }
                         }
                     }
                 }
