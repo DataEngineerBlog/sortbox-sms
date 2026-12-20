@@ -51,7 +51,7 @@ class SmsRepository(
     fun observeMessages(threadId: Long): Flow<List<MessageEntity>> = db.messageDao().observeByThread(threadId)
     fun observeReminders(): Flow<List<ReminderEntity>> = db.reminderDao().observeAll()
     fun observeUpcomingRemindersCount(): Flow<Int> =
-        db.reminderDao().observeUpcomingCount(System.currentTimeMillis() - 12L * 3600_000L)
+        db.reminderDao().observeUpcomingCount(Formatters.startOfTodayMillis())
     fun observeTransactionsByMonth(month: String): Flow<List<TransactionEntity>> =
         db.transactionDao().observeByMonth(month)
     fun observeTransactionMonths(): Flow<List<String>> = db.transactionDao().observeMonths()

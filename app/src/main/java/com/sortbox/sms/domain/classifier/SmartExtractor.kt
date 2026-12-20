@@ -154,6 +154,15 @@ object SmartExtractor {
         val lower = body.lowercase(Locale.US)
         val senderLabel = Formatters.displaySenderName(address, null)
 
+        // Skip already-cancelled, refunded, or completed items
+        if (lower.contains("cancelled") || lower.contains("canceled") ||
+            lower.contains("thank you for paying") || lower.contains("payment received") ||
+            lower.contains("paid successfully") || lower.contains("bill paid") ||
+            lower.contains("ticket refunded")
+        ) {
+            return null
+        }
+
         // 1. Travel bookings (Flight / Train / Bus)
         val isTravel = (lower.contains("flight") || lower.contains("train") ||
             lower.contains("pnr") || lower.contains("boarding") ||

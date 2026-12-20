@@ -105,6 +105,15 @@ object Formatters {
     fun formatMonthYear(timestampMillis: Long): String =
         SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(timestampMillis))
 
+    fun startOfTodayMillis(nowMillis: Long = System.currentTimeMillis()): Long =
+        Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
     fun formatCurrency(amount: Double, currencyCode: String = "INR"): String {
         return try {
             val locale = if (currencyCode.equals("INR", ignoreCase = true)) {

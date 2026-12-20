@@ -103,4 +103,20 @@ class SmartExtractorTest {
         assertThat(offer?.couponCode).isEqualTo("RUN40")
         assertThat(offer?.discountHighlight).contains("40% OFF")
     }
+
+    @Test
+    fun skipsCancelledOrAlreadyPaidReminders() {
+        val paid = SmartExtractor.extractReminder(
+            "BP-BESCOM",
+            "Thank you for paying your electricity bill of Rs.1,840 due on 28 Dec 2026.",
+            messageTimestamp = 1766188800000L
+        )
+        val cancelled = SmartExtractor.extractReminder(
+            "AX-INDIGO",
+            "Your IndiGo flight 6E-214 PNR AB9K2L for 24 Dec 2026 has been cancelled.",
+            messageTimestamp = 1766188800000L
+        )
+        assertThat(paid).isNull()
+        assertThat(cancelled).isNull()
+    }
 }

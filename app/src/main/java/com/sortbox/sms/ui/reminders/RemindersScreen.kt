@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -125,24 +126,34 @@ fun RemindersContent(
     var filter by remember { mutableStateOf("Upcoming") }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val filtered = remember(reminders, filter) {
+    val startOfToday = remember { Formatters.startOfTodayMillis() }
+
+    val filtered = remember(reminders, filter, startOfToday) {
         when (filter) {
-            "Bills" -> reminders.filter { it.type == ReminderType.BILL && !it.isCompleted }
-            "Travel" -> reminders.filter { it.type == ReminderType.TRAVEL && !it.isCompleted }
-            "Done" -> reminders.filter { it.isCompleted }
-            else -> reminders.filter { !it.isCompleted }
+            "Bills" -> reminders.filter {
+                it.type == ReminderType.BILL && !it.isCompleted && it.dueAtMillis >= startOfToday
+            }
+            "Travel" -> reminders.filter {
+                it.type == ReminderType.TRAVEL && !it.isCompleted && it.dueAtMillis >= startOfToday
+            }
+            "Past" -> reminders
+                .filter { !it.isCompleted && it.dueAtMillis < startOfToday }
+                .sortedByDescending { it.dueAtMillis }
+            "Done" -> reminders
+                .filter { it.isCompleted }
+                .sortedByDescending { it.dueAtMillis }
+            else -> reminders.filter { !it.isCompleted && it.dueAtMillis >= startOfToday }
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Upcoming", "Bills", "Travel", "Done").forEach { label ->
+                items(listOf("Upcoming", "Bills", "Travel", "Past", "Done")) { label ->
                     FilterChip(
                         selected = filter == label,
                         onClick = { filter = label },
@@ -166,6 +177,7 @@ fun RemindersContent(
                     items(filtered, key = { it.id }) { reminder ->
                         ReminderCard(
                             reminder = reminder,
+                            isPast = !reminder.isCompleted && reminder.dueAtMillis < startOfToday,
                             onClick = { reminder.threadId?.let(onOpenThread) },
                             onComplete = { viewModel.toggleComplete(reminder) },
                             onSnooze = { viewModel.snoozeOneDay(reminder) },
@@ -202,6 +214,7 @@ fun RemindersContent(
 @Composable
 private fun ReminderCard(
     reminder: ReminderEntity,
+    isPast: Boolean,
     onClick: () -> Unit,
     onComplete: () -> Unit,
     onSnooze: () -> Unit,
@@ -258,9 +271,13 @@ private fun ReminderCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Due ${Formatters.formatShortDate(reminder.dueAtMillis)}${if (reminder.isAutoExtracted) " · Auto-detected" else ""}",
+                    text = buildString {
+                        if (isPast) append("Past · ")
+                        append("Due ${Formatters.formatShortDate(reminder.dueAtMillis)}")
+                        if (reminder.isAutoExtracted) append(" · Auto-detected")
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isPast) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row {
                     IconButton(onClick = onComplete, modifier = Modifier.size(36.dp)) {
