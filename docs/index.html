@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SortBox SMS — Smart On-Device SMS Organizer</title>
+  <meta name="description" content="SortBox SMS is a privacy-first, 100% on-device SMS organizer for Android with zero internet permission." />
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #5b6577;
+      --primary: #0d6efd;
+      --primary-soft: #e0ecff;
+      --border: #e5eaf2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f131a;
+        --surface: #161b24;
+        --text: #f1f5f9;
+        --muted: #9aa5b8;
+        --primary: #6ea8ff;
+        --primary-soft: #102a52;
+        --border: #263042;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      margin-bottom: 18px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: 32px; line-height: 1.2; }
+    h2 { margin: 0 0 10px; font-size: 20px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 12px 20px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn.secondary {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+    li { margin-bottom: 6px; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 32px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="badge">100% On-Device · Zero Internet Permission</span>
+      <h1>SortBox SMS</h1>
+      <p>
+        SortBox SMS is a privacy-first Default SMS Handler for Android that automatically organizes
+        Personal messages, Bank Transactions, OTPs, Promotions, Offers, and Bill &amp; Travel Reminders
+        entirely offline on your device.
+      </p>
+      <div class="links">
+        <a class="btn" href="privacy-policy.html">Privacy Policy</a>
+        <a class="btn secondary" href="terms.html">Terms of Service</a>
+        <a class="btn secondary" href="https://github.com/DataEngineerBlog/sortbox-sms">Source Repository</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Key Highlights</h2>
+      <ul>
+        <li><strong>Smart Auto-Sorting:</strong> Separates Personal, Transactions, and Promotions automatically.</li>
+        <li><strong>1-Tap OTP Copy:</strong> Instant copy actions in inbox cards, thread banners, and notifications.</li>
+        <li><strong>Reminders &amp; Finance Insights:</strong> Detects bills, due dates, flight/train PNRs, and monthly spend summaries locally.</li>
+        <li><strong>Auto-Delete &amp; SAF Backup:</strong> Cleans up old OTPs/promotions while protecting starred messages; local JSON backup via Storage Access Framework.</li>
+        <li><strong>Google Play Policy Compliant:</strong> No <code>INTERNET</code> permission, no analytics SDKs, no ads, and zero SMS reads when not set as the Default SMS app.</li>
+      </ul>
+    </div>
+
+    <footer>
+      © 2026 SortBox SMS · Package: <code>com.sortbox.sms</code> ·
+      <a href="privacy-policy.html" style="color: inherit;">Privacy Policy</a> ·
+      <a href="terms.html" style="color: inherit;">Terms of Service</a>
+    </footer>
+  </div>
+</body>
+</html>

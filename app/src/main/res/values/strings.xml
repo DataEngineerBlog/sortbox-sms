@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SortBox SMS</string>
+    <string name="channel_personal">Personal Messages</string>
+    <string name="channel_personal_desc">Messages from friends, family, and saved contacts</string>
+    <string name="channel_transactions">Transactions</string>
+    <string name="channel_transactions_desc">Bank alerts, UPI payments, and card transactions</string>
+    <string name="channel_otp">Verification Codes (OTP)</string>
+    <string name="channel_otp_desc">One-time passwords with quick Copy action</string>
+    <string name="channel_promotions">Promotions &amp; Offers</string>
+    <string name="channel_promotions_desc">Marketing messages and discount offers (silent by default)</string>
+    <string name="channel_reminders">Reminders &amp; Bills</string>
+    <string name="channel_reminders_desc">Upcoming bill due dates, travel alerts, and custom reminders</string>
+    <string name="channel_scheduled">Scheduled Messages</string>
+    <string name="channel_scheduled_desc">Status updates for messages scheduled to send later</string>
+</resources>

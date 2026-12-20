@@ -1,0 +1,16 @@
+# macOS / IDE / Gradle / Build artifacts
+.DS_Store
+*.iml
+.gradle/
+.idea/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
